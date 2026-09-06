@@ -11,6 +11,8 @@
 /dts-v1/;
 /include/ "zynq-7000.dtsi"
 
+#include <dt-bindings/leds/common.h>
+
 / {
 	model = "Adapteva Parallella board";
 	compatible = "adapteva,parallella", "xlnx,zynq-7000";
@@ -46,8 +48,34 @@
 		compatible = "ethernet-phy-id0141.0e90",
 			     "ethernet-phy-ieee802.3-c22";
 		reg = <0>;
-		marvell,reg-init = <0x3 0x10 0xff00 0x1e>,
-				   <0x3 0x11 0xfff0 0xa>;
+
+		/* Configure LEDs default behaviour */
+		marvell,reg-init = <0x3 0x10 0xff00 0x1e>;
+
+		leds {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			led@0 {
+				reg = <0>;
+				active-low;
+				inactive-high-impedance;
+				color = <LED_COLOR_ID_GREEN>;
+				function = LED_FUNCTION_LAN;
+				linux,default-trigger = "netdev";
+				default-state = "keep";
+			};
+
+			led@1 {
+				reg = <1>;
+				active-low;
+				inactive-high-impedance;
+				color = <LED_COLOR_ID_YELLOW>;
+				function = LED_FUNCTION_LAN;
+				linux,default-trigger = "netdev";
+				default-state = "keep";
+			};
+		};
 	};
 };
 
