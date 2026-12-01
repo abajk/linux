@@ -8471,6 +8471,10 @@ sfp_out:
 		e_dev_err("Reload the driver after installing a "
 			  "supported module.\n");
 		unregister_netdev(adapter->netdev);
+		if (adapter->mii_bus) {
+			mdiobus_unregister(adapter->mii_bus);
+			adapter->mii_bus = NULL;
+		}
 	}
 }
 
@@ -11976,7 +11980,15 @@ skip_sriov:
 	ixgbe_devlink_register_port(adapter);
 	SET_NETDEV_DEVLINK_PORT(adapter->netdev, &adapter->devlink_port);
 
-	err = register_netdev(netdev);
+	/* Register MDIO before userspace can open the interface. */
+	rtnl_lock();
+	err = register_netdevice(netdev);
+	if (!err) {
+		err = ixgbe_mii_bus_init(hw);
+		if (err)
+			unregister_netdevice(netdev);
+	}
+	rtnl_unlock();
 	if (err)
 		goto err_register;
 
@@ -12026,10 +12038,6 @@ skip_sriov:
 			IXGBE_LINK_SPEED_10GB_FULL | IXGBE_LINK_SPEED_1GB_FULL,
 			true);
 
-	err = ixgbe_mii_bus_init(hw);
-	if (err)
-		goto err_netdev;
-
 	if (hw->mac.type == ixgbe_mac_e610 &&
 	    (adapter->flags2 & IXGBE_FLAG2_EEE_CAPABLE)) {
 		bool eee_enable = adapter->flags2 & IXGBE_FLAG2_EEE_ENABLED;
@@ -12046,8 +12054,6 @@ skip_sriov:
 
 	return 0;
 
-err_netdev:
-	unregister_netdev(netdev);
 err_register:
 	devl_port_unregister(&adapter->devlink_port);
 	devl_unlock(adapter->devlink);
