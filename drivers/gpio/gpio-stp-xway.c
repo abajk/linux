@@ -62,6 +62,17 @@
 #define XWAY_STP_PHY3_SHIFT	6
 #define XWAY_STP_PHY4_SHIFT	15
 
+/* VR9 routes PHY1 and PHY2 to different STP fields and outputs. */
+#define XWAY_STP_PHY2_VR9_SHIFT	15
+#define XWAY_STP_PHY1_VR9_STP_SHIFT	5
+#define XWAY_STP_PHY2_VR9_STP_SHIFT	2
+
+/* STP outputs driven by the PHYs on AR10 and GRX390. */
+#define XWAY_STP_PHY1_STP_SHIFT	2
+#define XWAY_STP_PHY2_STP_SHIFT	5
+#define XWAY_STP_PHY3_STP_SHIFT	8
+#define XWAY_STP_PHY4_STP_SHIFT	17
+
 /* STP has 3 groups of 8 bits */
 #define XWAY_STP_GROUP0		BIT(0)
 #define XWAY_STP_GROUP1		BIT(1)
@@ -88,7 +99,7 @@ struct xway_stp {
 	u8 phy2;	/* 3 bits can be driven by phy2 */
 	u8 phy3;	/* 3 bits can be driven by phy3 */
 	u8 phy4;	/* 3 bits can be driven by phy4 */
-	u8 reserved;	/* mask out the hw driven bits in gpio_request */
+	u32 reserved;	/* mask out the hw driven bits in gpio_request */
 };
 
 /**
@@ -152,7 +163,7 @@ static int xway_stp_request(struct gpio_chip *gc, unsigned gpio)
 {
 	struct xway_stp *chip = gpiochip_get_data(gc);
 
-	if ((gpio < 8) && (chip->reserved & BIT(gpio))) {
+	if (chip->reserved & BIT(gpio)) {
 		dev_err(gc->parent, "GPIO %d is driven by hardware\n", gpio);
 		return -ENODEV;
 	}
@@ -166,6 +177,12 @@ static int xway_stp_request(struct gpio_chip *gc, unsigned gpio)
  */
 static void xway_stp_hw_init(struct xway_stp *chip)
 {
+	unsigned int phy2_shift = XWAY_STP_PHY2_SHIFT;
+	bool is_vr9 = of_machine_is_compatible("lantiq,vr9");
+
+	if (is_vr9)
+		phy2_shift = XWAY_STP_PHY2_VR9_SHIFT;
+
 	/* sane defaults */
 	xway_stp_w32(chip->virt, 0, XWAY_STP_AR);
 	xway_stp_w32(chip->virt, 0, XWAY_STP_CPU0);
@@ -193,8 +210,8 @@ static void xway_stp_hw_init(struct xway_stp *chip)
 			chip->phy1 << XWAY_STP_PHY1_SHIFT,
 			XWAY_STP_CON0);
 	xway_stp_w32_mask(chip->virt,
-			XWAY_STP_PHY_MASK << XWAY_STP_PHY2_SHIFT,
-			chip->phy2 << XWAY_STP_PHY2_SHIFT,
+			XWAY_STP_PHY_MASK << phy2_shift,
+			chip->phy2 << phy2_shift,
 			XWAY_STP_CON1);
 
 	if (of_machine_is_compatible("lantiq,grx390")
@@ -213,8 +230,16 @@ static void xway_stp_hw_init(struct xway_stp *chip)
 	}
 
 	/* mask out the hw driven bits in gpio_request */
-	chip->reserved = (chip->phy4 << 11) | (chip->phy3 << 8) | (chip->phy2 << 5)
-		| (chip->phy1 << 2) | chip->dsl;
+	chip->reserved = chip->dsl;
+	if (is_vr9) {
+		chip->reserved |= (chip->phy2 << XWAY_STP_PHY2_VR9_STP_SHIFT) |
+				  (chip->phy1 << XWAY_STP_PHY1_VR9_STP_SHIFT);
+	} else {
+		chip->reserved |= (chip->phy4 << XWAY_STP_PHY4_STP_SHIFT) |
+				  (chip->phy3 << XWAY_STP_PHY3_STP_SHIFT) |
+				  (chip->phy2 << XWAY_STP_PHY2_STP_SHIFT) |
+				  (chip->phy1 << XWAY_STP_PHY1_STP_SHIFT);
+	}
 
 	/*
 	 * if we have pins that are driven by hw, we need to tell the stp what
