@@ -12,6 +12,8 @@
 #include <linux/regmap.h>
 #include <linux/thermal.h>
 
+#include "thermal_hwmon.h"
+
 /* SCU regs */
 #define EN7581_PLLRG_PROTECT			0x268
 #define EN7581_PWD_TADC				0x2ec
@@ -771,6 +773,8 @@ static int airoha_thermal_probe(struct platform_device *pdev)
 			dev_err(dev, "register thermal zone %d failed\n", i);
 			return PTR_ERR(tz);
 		}
+
+		devm_thermal_add_hwmon_sysfs(dev, tz);
 
 		if (!i)
 			priv->tz = tz;
