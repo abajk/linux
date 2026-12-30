@@ -267,6 +267,12 @@ static int qca8327_suspend(struct phy_device *phydev)
 	return qca83xx_suspend(phydev);
 }
 
+static int qca8337_cable_test_start(struct phy_device *phydev)
+{
+	/* we do all the (time consuming) work later */
+	return 0;
+}
+
 static struct phy_driver qca83xx_driver[] = {
 {
 	/* QCA8337 */
@@ -274,13 +280,15 @@ static struct phy_driver qca83xx_driver[] = {
 	.name			= "Qualcomm Atheros 8337 internal PHY",
 	/* PHY_GBIT_FEATURES */
 	.probe			= qca83xx_probe,
-	.flags			= PHY_IS_INTERNAL,
+	.flags			= PHY_IS_INTERNAL | PHY_POLL_CABLE_TEST,
 	.config_init		= qca83xx_config_init,
 	.soft_reset		= genphy_soft_reset,
 	.read_status		= qca8337_read_status,
 	.get_sset_count		= qca83xx_get_sset_count,
 	.get_strings		= qca83xx_get_strings,
 	.get_stats		= qca83xx_get_stats,
+	.cable_test_start	= qca8337_cable_test_start,
+	.cable_test_get_status	= qca808x_cable_test_get_status,
 	.suspend		= qca8337_suspend,
 	.resume			= qca83xx_resume,
 }, {
